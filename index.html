@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Генератор квитанции</title>
+  <style>
+    body { font-family: sans-serif; max-width: 500px; margin: 40px auto; }
+    label { display: block; margin-top: 12px; }
+    input { width: 100%; padding: 6px; }
+    button { margin-top: 20px; padding: 10px 20px; }
+    canvas { display: none; }
+  </style>
+</head>
+<body>
+  <h2>Заполните данные</h2>
+
+  <label>Время в статус-баре</label>
+  <input id="time" placeholder="13:30">
+
+  <label>Заряд батареи</label>
+  <input id="battery" placeholder="55%">
+
+  <label>Дата операции</label>
+  <input id="date" placeholder="05.12.2026, 14:44">
+
+  <label>Назначение платежа</label>
+  <input id="purpose" placeholder="05.12.2026 14:44">
+
+  <button id="go">Печатать</button>
+  <canvas id="canvas"></canvas>
+
+  <script>
+    // Координаты и шрифт — те же, что были в Python
+    const COORDS = {
+      time:    { x: 250, y: 120 },
+      battery: { x: 250, y: 60  },
+      date:    { x: 180, y: 200 },
+      purpose: { x: 180, y: 280 },
+    };
+    const FONT_SIZE = 28;
+    const TEXT_COLOR = "#000000";
+
+    // Шаблон — тот же step_purpose.jpg, лежит рядом с index.html
+    const TEMPLATE_URL = "step_purpose.jpg";
+
+    document.getElementById("go").addEventListener("click", async () => {
+      const values = {
+        time:    document.getElementById("time").value.trim(),
+        battery: document.getElementById("battery").value.trim(),
+        date:    document.getElementById("date").value.trim(),
+        purpose: document.getElementById("purpose").value.trim(),
+      };
+
+      // Загружаем шаблон
+      const img = new Image();
+      img.src = TEMPLATE_URL;
+      await img.decode();
+
+      // Рисуем в натуральном разрешении шаблона (это и есть «высокое»)
+      const canvas = document.getElementById("canvas");
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(img, 0, 0);
+
+      // Накладываем текст
+      ctx.fillStyle = TEXT_COLOR;
+      ctx.font = `${FONT_SIZE}px sans-serif`;
+      for (const [key, pos] of Object.entries(COORDS)) {
+        ctx.fillText(values[key], pos.x, pos.y);
+      }
+
+      // Отдаём файл на скачивание
+      canvas.toBlob((blob) => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "receipt.png";
+        a.click();
+        URL.revokeObjectURL(url);
+      }, "image/png");
+    });
+  </script>
+</body>
+</html>
