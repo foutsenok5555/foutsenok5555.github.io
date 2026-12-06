@@ -9,7 +9,8 @@
     input { width: 100%; padding: 8px; box-sizing: border-box; margin-top: 4px; }
     button { margin-top: 20px; padding: 10px 20px; width: 100%; background: #28a745; color: white; border: none; border-radius: 5px; cursor: pointer; font-size: 16px; }
     button:hover { background: #218838; }
-    canvas { display: none; }
+    #canvas { display: block; max-width: 100%; margin-top: 20px; }
+    #status { margin-top: 10px; font-size: 14px; color: #555; }
   </style>
 </head>
 <body>
@@ -28,25 +29,38 @@
   <input id="purpose" placeholder="05.12.2026 14:44">
 
   <button id="go">Печатать</button>
+
   <canvas id="canvas"></canvas>
+  <div id="status"></div>
 
   <script>
-    // КООРДИНАТЫ (x, y) для каждой надписи. 
-    // ВАЖНО: тут стоят примерные значения. Тебе нужно будет подогнать их под свою картинку!
+    // ─── КООРДИНАТЫ ───
     const COORDS = {
-      time:    { x: 250, y: 120 }, // Где писать время
-      battery: { x: 250, y: 60  }, // Где писать заряд
-      date:    { x: 180, y: 200 }, // Где писать дату операции
-      purpose: { x: 180, y: 280 }, // Где писать назначение платежа
+      time:    { x: 250, y: 120 },
+      battery: { x: 250, y: 60  },
+      date:    { x: 180, y: 200 },
+      purpose: { x: 180, y: 280 },
     };
-    
+
     const FONT_SIZE = 28;
     const TEXT_COLOR = "#000000";
+    const FONT_FAMILY = "'Helvetica Neue', 'Roboto', Arial, sans-serif";
 
-    // Имя твоего нового чистого шаблона (без красных квадратов)
     const TEMPLATE_URL = "clean_template.jpg";
 
+    function loadImage(url) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error("Не удалось загрузить " + url));
+        img.src = url;
+      });
+    }
+
     document.getElementById("go").addEventListener("click", async () => {
+      const status = document.getElementById("status");
+      status.textContent = "Загружаю шаблон…";
+
       const values = {
         time:    document.getElementById("time").value.trim(),
         battery: document.getElementById("battery").value.trim(),
@@ -54,37 +68,39 @@
         purpose: document.getElementById("purpose").value.trim(),
       };
 
-      // Загружаем шаблон
-      const img = new Image();
-      img.src = TEMPLATE_URL;
-      await img.decode();
+      try {
+        const img = await loadImage(TEMPLATE_URL);
 
-      // Рисуем в натуральном разрешении шаблона
-      const canvas = document.getElementById("canvas");
-      canvas.width = img.naturalWidth;
-      canvas.height = img.naturalHeight;
-      const ctx = canvas.getContext("2d");
-      ctx.drawImage(img, 0, 0);
+        const canvas = document.getElementById("canvas");
+        canvas.width = img.naturalWidth;
+        canvas.height = img.naturalHeight;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0);
 
-      // Накладываем текст
-      ctx.fillStyle = TEXT_COLOR;
-      ctx.font = `${FONT_SIZE}px sans-serif`;
-      
-      for (const [key, pos] of Object.entries(COORDS)) {
-        if (values[key]) { // Рисуем только если поле не пустое
-          ctx.fillText(values[key], pos.x, pos.y);
+        // Шрифт в правильном формате: размер + семейство
+        ctx.fillStyle = TEXT_COLOR;
+        ctx.font = FONT_SIZE + "px " + FONT_FAMILY;
+        ctx.textBaseline = "alphabetic";
+
+        for (const [key, pos] of Object.entries(COORDS)) {
+          if (values[key]) {
+            ctx.fillText(values[key], pos.x, pos.y);
+          }
         }
-      }
 
-      // Отдаём файл на скачивание
-      canvas.toBlob((blob) => {
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = "receipt.png";
-        a.click();
-        URL.revokeObjectURL(url);
-      }, "image/png");
+        canvas.toBlob((blob) => {
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = "receipt.png";
+          a.click();
+          URL.revokeObjectURL(url);
+          status.textContent = "Готово! Файл скачан.";
+        }, "image/png");
+
+      } catch (e) {
+        status.textContent = "Ошибка: " + e.message;
+      }
     });
   </script>
 </body>
